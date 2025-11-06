@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple Calculator</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom font and base styling */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc; /* Light slate background */
+        }
+        /* Style for the calculator buttons - Changed p-4 to py-3 px-5 for a wider look */
+        .calc-button {
+            @apply py-3 px-5 rounded-xl text-2xl font-semibold transition duration-150 shadow-md transform hover:scale-[1.03] active:scale-[0.98] cursor-pointer focus:outline-none focus:ring-4 focus:ring-opacity-50;
+        }
+        /* Custom display styling to ensure text fits and scrolls if needed */
+        #display {
+            font-size: 3.5rem; /* Larger font for main display */
+            height: 5.5rem;
+            line-height: 5.5rem;
+        }
+        @media (max-width: 640px) {
+            #display {
+                font-size: 2.5rem;
+                height: 4.5rem;
+                line-height: 4.5rem;
+            }
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4 bg-slate-50">
+
+    <!-- Calculator Container -->
+    <div id="calculator" class="w-full max-w-sm bg-white rounded-3xl shadow-2xl p-4">
+
+        <!-- Display Screen -->
+        <div id="display" class="text-gray-900 bg-blue-50 rounded-2xl mb-4 p-4 text-right overflow-x-auto whitespace-nowrap scrollbar-hide">
+            0
+        </div>
+
+        <!-- Button Grid -->
+        <div class="grid grid-cols-4 gap-3">
+            
+            <!-- Row 1: Clear, Sign, Percent, Divide -->
+            <button class="calc-button text-gray-700 bg-gray-300 hover:bg-gray-400 focus:ring-gray-300/50" data-action="clear">C</button>
+            <button class="calc-button text-gray-700 bg-gray-300 hover:bg-gray-400 focus:ring-gray-300/50" data-action="sign">+/-</button>
+            <button class="calc-button text-gray-700 bg-gray-300 hover:bg-gray-400 focus:ring-gray-300/50" data-action="percent">%</button>
+            <button class="calc-button text-white bg-indigo-500 hover:bg-indigo-600 focus:ring-indigo-500/50" data-action="operator" data-value="/">&divide;</button>
+
+            <!-- Row 2: 7, 8, 9, Multiply -->
+            <button class="calc-button text-gray-800 bg-gray-100 hover:bg-gray-200 focus:ring-gray-100/50" data-value="7">7</button>
+            <button class="calc-button text-gray-800 bg-gray-100 hover:bg-gray-200 focus:ring-gray-100/50" data-value="8">8</button>
+            <button class="calc-button text-gray-800 bg-gray-100 hover:bg-gray-200 focus:ring-gray-100/50" data-value="9">9</button>
+            <button class="calc-button text-white bg-indigo-500 hover:bg-indigo-600 focus:ring-indigo-500/50" data-action="operator" data-value="*">&times;</button>
+
+            <!-- Row 3: 4, 5, 6, Subtract -->
+            <button class="calc-button text-gray-800 bg-gray-100 hover:bg-gray-200 focus:ring-gray-100/50" data-value="4">4</button>
+            <button class="calc-button text-gray-800 bg-gray-100 hover:bg-gray-200 focus:ring-gray-100/50" data-value="5">5</button>
+            <button class="calc-button text-gray-800 bg-gray-100 hover:bg-gray-200 focus:ring-gray-100/50" data-value="6">6</button>
+            <button class="calc-button text-white bg-indigo-500 hover:bg-indigo-600 focus:ring-indigo-500/50" data-action="operator" data-value="-">-</button>
+
+            <!-- Row 4: 1, 2, 3, Add -->
+            <button class="calc-button text-gray-800 bg-gray-100 hover:bg-gray-200 focus:ring-gray-100/50" data-value="1">1</button>
+            <button class="calc-button text-gray-800 bg-gray-100 hover:bg-gray-200 focus:ring-gray-100/50" data-value="2">2</button>
+            <button class="calc-button text-gray-800 bg-gray-100 hover:bg-gray-200 focus:ring-gray-100/50" data-value="3">3</button>
+            <button class="calc-button text-white bg-indigo-500 hover:bg-indigo-600 focus:ring-indigo-500/50" data-action="operator" data-value="+">+</button>
+
+            <!-- Row 5: 0, Decimal, Equals (Spanning 2) -->
+            <button class="calc-button text-gray-800 bg-gray-100 hover:bg-gray-200 focus:ring-gray-100/50" data-value="0">0</button>
+            <button class="calc-button text-gray-800 bg-gray-100 hover:bg-gray-200 focus:ring-gray-100/50" data-action="decimal" data-value=".">.</button>
+            <button class="calc-button col-span-2 text-white bg-pink-500 hover:bg-pink-600 focus:ring-pink-500/50" data-action="calculate" data-value="=">=</button>
+        </div>
+    </div>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // State variables for the calculator's internal logic
+        let displayValue = '0';
+        let firstOperand = null;
+        let operator = null;
+        let waitingForSecondOperand = false;
+
+        const display = document.getElementById('display');
+        const calculator = document.getElementById('calculator');
+
+        // Function to update the calculator display
+        function updateDisplay() {
+            // Limits the display length to prevent overflow, rounding large numbers if necessary
+            display.textContent = displayValue.length > 10
+                ? Number(displayValue).toPrecision(10)
+                : displayValue;
+        }
+
+        // Handles input of digits (0-9)
+        function inputDigit(digit) {
+            if (waitingForSecondOperand === true) {
+                displayValue = digit;
+                waitingForSecondOperand = false;
+            } else {
+                // Prevents multiple leading zeros
+                displayValue = displayValue === '0' ? digit : displayValue + digit;
+            }
+            updateDisplay();
+        }
+
+        // Handles the decimal point
+        function inputDecimal(dot) {
+            // Ignore if a decimal already exists in the current number
+            if (!displayValue.includes(dot)) {
+                // If starting a new number (after an operator), start with '0.'
+                if (waitingForSecondOperand === true) {
+                    displayValue = '0.';
+                    waitingForSecondOperand = false;
+                } else {
+                    displayValue += dot;
+                }
+            }
+            updateDisplay();
+        }
+
+        // Handles the clear (C) button
+        function clearCalculator() {
+            displayValue = '0';
+            firstOperand = null;
+            operator = null;
+            waitingForSecondOperand = false;
+            updateDisplay();
+        }
+
+        // Handles the change sign (+/-) button
+        function changeSign() {
+            displayValue = String(-parseFloat(displayValue));
+            updateDisplay();
+        }
+
+        // Handles the percent (%) button
+        function inputPercent() {
+            const currentValue = parseFloat(displayValue);
+            displayValue = String(currentValue / 100);
+            updateDisplay();
+        }
+
+
+        // Defines the calculation logic
+        const performCalculation = {
+            '/': (first, second) => first / second,
+            '*': (first, second) => first * second,
+            '+': (first, second) => first + second,
+            '-': (first, second) => first - second,
+            '=': (first, second) => second,
+        };
+
+        // Handles operator input (+, -, *, /)
+        function handleOperator(nextOperator) {
+            const inputValue = parseFloat(displayValue);
+
+            if (operator && waitingForSecondOperand) {
+                // Allows chaining of operators (e.g., 5 + + - changes operator without calculating)
+                operator = nextOperator;
+                return;
+            }
+
+            if (firstOperand === null) {
+                // Sets the first operand for the calculation
+                firstOperand = inputValue;
+            } else if (operator) {
+                // Performs the pending calculation
+                const result = performCalculation[operator](firstOperand, inputValue);
+
+                // Check for division by zero
+                if (result === Infinity || result === -Infinity || isNaN(result)) {
+                    clearCalculator();
+                    displayValue = 'Error';
+                    updateDisplay();
+                    return;
+                }
+
+                displayValue = String(result);
+                firstOperand = result;
+            }
+
+            // Sets the flag to wait for the next number
+            waitingForSecondOperand = true;
+            operator = nextOperator;
+            updateDisplay();
+        }
+
+        // Event listener for all button clicks
+        calculator.addEventListener('click', (event) => {
+            const { target } = event;
+
+            // Check if the clicked element is a button
+            if (!target.matches('button')) {
+                return;
+            }
+
+            // Get the action or value from the button's data attributes
+            const action = target.dataset.action;
+            const value = target.dataset.value;
+
+            if (value && !action) {
+                // Digit button (0-9)
+                inputDigit(value);
+            } else if (action === 'decimal') {
+                inputDecimal('.');
+            } else if (action === 'clear') {
+                clearCalculator();
+            } else if (action === 'sign') {
+                changeSign();
+            } else if (action === 'percent') {
+                inputPercent();
+            } else if (action === 'operator' || action === 'calculate') {
+                // Operator or Equals button
+                handleOperator(value);
+            }
+        });
+        
+        // Initial display update when the app loads
+        window.onload = updateDisplay;
+
+    </script>
+</body>
+</html>
